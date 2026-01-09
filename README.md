@@ -239,12 +239,40 @@ tilde team deactivate
 
 ---
 
+## Storage Backends
+
+tilde supports multiple storage backends:
+
+| Backend | Use Case | Command |
+|---------|----------|---------|
+| **YAML** (default) | Human-readable, git-friendly | `TILDE_STORAGE=yaml` |
+| **SQLite** | Queryable, memories, faster at scale | `TILDE_STORAGE=sqlite` |
+| **Mem0** | Semantic search via embeddings | `TILDE_STORAGE=mem0` |
+
+```bash
+# Use SQLite backend
+export TILDE_STORAGE=sqlite
+tilde init
+
+# Query profile fields (SQLite only)
+uv run python -c "
+from tilde.storage import get_storage
+storage = get_storage(backend='sqlite')
+print(storage.query('%languages%'))
+"
+
+# Mem0 requires: uv add mem0ai  (and OPENAI_API_KEY for embeddings)
+```
+
+---
+
 ## Roadmap
 
 - [x] **Phase 1**: MVP with profile reading
 - [x] **Phase 2**: Agent-proposed updates with approval flow
 - [x] **Phase 3**: Document ingestion (books, PDFs)
 - [x] **Phase 4**: Team sync for B2B use cases
+- [x] **Phase 5**: SQLite and Mem0 storage backends
 
 ---
 
