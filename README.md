@@ -185,7 +185,8 @@ tilde exposes these resources to agents:
 |------|-------------|
 | `get_profile` | Retrieve full or partial profile |
 | `get_team_context` | Get team-specific context |
-| `propose_update` | Agent proposes a profile update *(coming soon)* |
+| `propose_update` | Agent proposes a profile update (queued for approval) |
+| `list_pending_updates` | List updates awaiting user approval |
 
 ---
 
@@ -198,7 +199,22 @@ tilde edit                    # Open profile in $EDITOR
 tilde pending                 # List pending agent updates
 tilde approve <id>            # Approve an update
 tilde reject <id>             # Reject an update
+tilde log                     # View update history
+tilde ingest <file>           # Extract insights from a document
 tilde export --format json    # Export profile
+```
+
+### Document Ingestion
+
+```bash
+# Ingest a book and extract insights
+tilde ingest "~/Books/DDIA.pdf" --topic data_systems
+
+# Dry run to preview what would be extracted
+tilde ingest notes.md --dry-run
+
+# Auto-approve high-confidence updates
+tilde ingest paper.pdf --auto-approve 0.8
 ```
 
 ---
@@ -206,8 +222,8 @@ tilde export --format json    # Export profile
 ## Roadmap
 
 - [x] **Phase 1**: MVP with profile reading
-- [ ] **Phase 2**: Agent-proposed updates with approval flow
-- [ ] **Phase 3**: Document ingestion (books, PDFs, GitHub profiles)
+- [x] **Phase 2**: Agent-proposed updates with approval flow
+- [x] **Phase 3**: Document ingestion (books, PDFs)
 - [ ] **Phase 4**: Team sync for B2B use cases
 
 ---

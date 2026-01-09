@@ -133,6 +133,124 @@ def path() -> None:
 
 
 @app.command()
+def ingest(
+    document_path: str = typer.Argument(..., help="Path to document (PDF, EPUB, TXT, MD)"),
+    topic: str = typer.Option(None, "--topic", "-t", help="Topic hint for extraction"),
+    model: str = typer.Option("gemini-2.0-flash", "--model", "-m", help="LLM model to use"),
+    auto_approve: float = typer.Option(None, "--auto-approve", help="Auto-approve updates above this confidence (0-1)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be extracted without saving"),
+) -> None:
+    """Ingest a document and extract profile updates.
+    
+    Processes a book, paper, or document to extract insights that can be added
+    to your profile. Updates are queued for approval unless --auto-approve is set.
+    
+    Requires GOOGLE_API_KEY or OPENAI_API_KEY environment variable.
+    """
+    from rich.progress import Progress, SpinnerColumn, TextColumn
+
+    from tilde.ingest.extractor import extract_profile_updates
+    from tilde.ingest.loader import load_document
+    from tilde.updates import get_update_queue
+
+    # Load document
+    rprint(f"[dim]Loading document:[/dim] {document_path}")
+    try:
+        doc = load_document(document_path)
+    except FileNotFoundError:
+        rprint(f"[red]File not found:[/red] {document_path}")
+        raise typer.Exit(1)
+    except ImportError as e:
+        rprint(f"[red]Missing dependency:[/red] {e}")
+        raise typer.Exit(1)
+    except ValueError as e:
+        rprint(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1)
+
+    rprint(f"[dim]Document loaded:[/dim] {doc.title} ({len(doc.content):,} chars)")
+
+    # Extract updates
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        console=console,
+    ) as progress:
+        progress.add_task("Extracting profile insights...", total=None)
+        try:
+            updates = extract_profile_updates(doc, topic, model)
+        except RuntimeError as e:
+            rprint(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1)
+
+    if not updates:
+        rprint("[yellow]No profile updates could be extracted from this document.[/yellow]")
+        return
+
+    rprint(f"\n[green]Found {len(updates)} potential updates:[/green]\n")
+
+    # Display updates
+    from rich.table import Table
+
+    table = Table()
+    table.add_column("Field", style="green")
+    table.add_column("Action")
+    table.add_column("Value")
+    table.add_column("Confidence")
+
+    for u in updates:
+        value_str = str(u.proposed_value)
+        if len(value_str) > 50:
+            value_str = value_str[:47] + "..."
+        table.add_row(
+            u.field_path,
+            u.action,
+            value_str,
+            f"{u.confidence:.0%}",
+        )
+
+    console.print(table)
+
+    if dry_run:
+        rprint("\n[dim]Dry run - no updates saved.[/dim]")
+        return
+
+    # Queue updates
+    queue = get_update_queue()
+    approved_count = 0
+    
+    for update in updates:
+        update_id = queue.propose(
+            field_path=update.field_path,
+            proposed_value=update.proposed_value,
+            action=update.action,
+            reason=update.reason,
+            source_agent=update.source_agent,
+            confidence=update.confidence,
+        )
+        
+        if auto_approve is not None and update.confidence >= auto_approve:
+            from tilde.updates import apply_update_to_profile
+            
+            queue.approve(update_id)
+            storage = get_storage()
+            profile = storage.load()
+            profile_dict = profile.model_dump()
+            updated_dict = apply_update_to_profile(profile_dict, update)
+            updated_profile = TildeProfile.model_validate(updated_dict)
+            storage.save(updated_profile)
+            approved_count += 1
+
+    pending_count = len(updates) - approved_count
+    
+    if approved_count > 0:
+        rprint(f"\n[green]✓ Auto-approved {approved_count} high-confidence updates[/green]")
+    
+    if pending_count > 0:
+        rprint(f"[cyan]→ {pending_count} updates pending approval[/cyan]")
+        rprint("[dim]Run[/dim] tilde pending [dim]to review[/dim]")
+
+
+@app.command()
 def serve() -> None:
     """Start the MCP server (for debugging)."""
     from tilde.server import main as server_main
