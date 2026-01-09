@@ -147,8 +147,9 @@ def ingest(
     to your profile. Updates are queued for approval unless --auto-approve is set.
     
     Use --type resume for resumes/CVs to extract experience, education, skills, etc.
+    Use --type skill for Anthropic SKILL.md files to import agent skills.
     
-    Requires GOOGLE_API_KEY or OPENAI_API_KEY environment variable.
+    Requires GOOGLE_API_KEY or OPENAI_API_KEY environment variable (except for skill type).
     """
     from rich.progress import Progress, SpinnerColumn, TextColumn
 
@@ -185,6 +186,10 @@ def ingest(
             except RuntimeError as e:
                 rprint(f"[red]Error:[/red] {e}")
                 raise typer.Exit(1)
+        elif doc_type == "skill":
+            progress.add_task("Extracting skill metadata...", total=None)
+            from tilde.ingest.skill_extractor import extract_from_skill
+            updates = extract_from_skill(doc)
         else:
             progress.add_task("Extracting profile insights...", total=None)
             from tilde.ingest.extractor import extract_profile_updates

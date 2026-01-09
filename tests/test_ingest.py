@@ -136,3 +136,182 @@ def test_chunk_breaks_at_sentence():
     for chunk in chunks:
         # Should end with punctuation or be the last chunk
         assert chunk.strip()
+
+
+# =============================================================================
+# Skill Extractor Tests
+# =============================================================================
+
+from tilde.ingest.skill_extractor import (
+    extract_from_skill,
+    extract_skill_metadata,
+    parse_yaml_frontmatter,
+    validate_skill_name,
+)
+
+
+def test_parse_yaml_frontmatter_valid():
+    """Test parsing valid YAML frontmatter."""
+    content = """---
+name: test-skill
+description: A test skill
+---
+# Body content here
+"""
+    frontmatter, body = parse_yaml_frontmatter(content)
+    
+    assert frontmatter["name"] == "test-skill"
+    assert frontmatter["description"] == "A test skill"
+    assert "# Body content here" in body
+
+
+def test_parse_yaml_frontmatter_no_frontmatter():
+    """Test parsing content without frontmatter."""
+    content = "# Just a markdown file\n\nNo frontmatter here."
+    frontmatter, body = parse_yaml_frontmatter(content)
+    
+    assert frontmatter == {}
+    assert body == content
+
+
+def test_parse_yaml_frontmatter_with_tags():
+    """Test parsing frontmatter with tags array."""
+    content = """---
+name: code-formatter
+description: Formats code
+tags: [python, formatting, lint]
+---
+Body
+"""
+    frontmatter, body = parse_yaml_frontmatter(content)
+    
+    assert frontmatter["tags"] == ["python", "formatting", "lint"]
+
+
+def test_validate_skill_name_valid():
+    """Test valid skill names pass validation."""
+    assert validate_skill_name("code-formatter") is True
+    assert validate_skill_name("my-skill-123") is True
+    assert validate_skill_name("simple") is True
+
+
+def test_validate_skill_name_invalid():
+    """Test invalid skill names fail validation."""
+    assert validate_skill_name("") is False
+    assert validate_skill_name("HasUpperCase") is False
+    assert validate_skill_name("has spaces") is False
+    assert validate_skill_name("has_underscore") is False
+    assert validate_skill_name("a" * 65) is False  # Too long
+
+
+def test_validate_skill_name_reserved_words():
+    """Test reserved words are rejected."""
+    assert validate_skill_name("anthropic-helper") is False
+    assert validate_skill_name("claude-assistant") is False
+    assert validate_skill_name("my-anthropic") is False
+
+
+def test_extract_skill_metadata_complete():
+    """Test extracting complete skill metadata."""
+    content = """---
+name: python-formatter
+description: Formats Python code using black
+tags: [python, formatting]
+requires: [code-analyzer]
+---
+# Python Formatter
+
+This skill formats your Python code.
+"""
+    metadata = extract_skill_metadata(content, "/path/to/SKILL.md")
+    
+    assert metadata is not None
+    assert metadata["name"] == "python-formatter"
+    assert metadata["description"] == "Formats Python code using black"
+    assert metadata["source_type"] == "anthropic-skill"
+    assert metadata["source_path"] == "/path/to/SKILL.md"
+    assert metadata["tags"] == ["python", "formatting"]
+    assert metadata["requires"] == ["code-analyzer"]
+
+
+def test_extract_skill_metadata_missing_required():
+    """Test extraction fails when required fields are missing."""
+    # Missing description
+    content = """---
+name: incomplete-skill
+---
+Body
+"""
+    metadata = extract_skill_metadata(content, "/path/to/SKILL.md")
+    assert metadata is None
+    
+    # Missing name
+    content = """---
+description: Has description but no name
+---
+Body
+"""
+    metadata = extract_skill_metadata(content, "/path/to/SKILL.md")
+    assert metadata is None
+
+
+def test_extract_from_skill_creates_update():
+    """Test full extraction creates a PendingUpdate."""
+    content = """---
+name: test-formatter
+description: A test formatting skill
+tags: [test]
+---
+# Test Formatter
+"""
+    doc = Document(content=content, source="/skills/SKILL.md")
+    updates = extract_from_skill(doc)
+    
+    assert len(updates) == 1
+    update = updates[0]
+    
+    assert update.field_path == "user_profile.skills"
+    assert update.action == "append"
+    assert update.proposed_value["name"] == "test-formatter"
+    assert update.proposed_value["description"] == "A test formatting skill"
+    assert update.proposed_value["source_type"] == "anthropic-skill"
+    assert update.confidence == 0.9
+
+
+def test_extract_from_skill_invalid_name_lower_confidence():
+    """Test invalid skill name results in lower confidence."""
+    content = """---
+name: InvalidName
+description: Has invalid uppercase name
+---
+Body
+"""
+    doc = Document(content=content, source="/skills/SKILL.md")
+    updates = extract_from_skill(doc)
+    
+    assert len(updates) == 1
+    assert updates[0].confidence == 0.5  # Lower confidence due to invalid name
+
+
+def test_extract_from_skill_no_frontmatter():
+    """Test extraction returns empty list for invalid skill file."""
+    content = "# Just a regular markdown file\n\nNo skill here."
+    doc = Document(content=content, source="/skills/SKILL.md")
+    updates = extract_from_skill(doc)
+    
+    assert updates == []
+
+
+def test_extract_from_skill_with_visibility():
+    """Test extraction respects visibility parameter."""
+    content = """---
+name: private-skill
+description: A private skill
+---
+Body
+"""
+    doc = Document(content=content, source="/skills/SKILL.md")
+    updates = extract_from_skill(doc, visibility="private")
+    
+    assert len(updates) == 1
+    assert updates[0].proposed_value["visibility"] == "private"

@@ -247,6 +247,28 @@ The resume importer extracts:
 - **Projects**: Personal and open-source projects
 - **Publications**: Papers, patents, articles
 
+### Skill Import (Anthropic SKILL.md)
+
+Import agent skills from Anthropic's SKILL.md format:
+
+```bash
+# Import a single skill file
+tilde ingest ~/skills/code-formatter/SKILL.md --type skill
+
+# Preview what would be extracted
+tilde ingest SKILL.md --type skill --dry-run
+
+# Auto-approve (metadata-only, safe to auto-approve)
+tilde ingest SKILL.md --type skill --auto-approve 0.9
+```
+
+The skill importer extracts:
+- **Name**: Skill identifier from YAML frontmatter
+- **Description**: What the skill does
+- **Tags**: Optional categorization
+
+> **Note**: Currently extracts metadata only. Script bundling and reference resolution planned for Phase 6.
+
 ### Team Management
 
 ```bash
@@ -303,6 +325,10 @@ print(storage.query('%languages%'))
 - [x] **Phase 3**: Document ingestion (books, PDFs)
 - [x] **Phase 4**: Team sync for B2B use cases
 - [x] **Phase 5**: SQLite and Mem0 storage backends
+- [ ] **Phase 6**: Skill ingestion (Anthropic SKILL.md format)
+  - [x] Metadata extraction (name, description from YAML frontmatter)
+  - [ ] Script bundling and execution support
+  - [ ] Reference resolution (inlining linked markdown files)
 
 ---
 
