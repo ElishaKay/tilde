@@ -136,6 +136,7 @@ def path() -> None:
 def ingest(
     document_path: str = typer.Argument(..., help="Path to document (PDF, EPUB, TXT, MD)"),
     topic: str = typer.Option(None, "--topic", "-t", help="Topic hint for extraction"),
+    doc_type: str = typer.Option(None, "--type", help="Document type: book, resume, paper, notes"),
     model: str = typer.Option("gemini-2.0-flash", "--model", "-m", help="LLM model to use"),
     auto_approve: float = typer.Option(None, "--auto-approve", help="Auto-approve updates above this confidence (0-1)"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be extracted without saving"),
@@ -145,11 +146,12 @@ def ingest(
     Processes a book, paper, or document to extract insights that can be added
     to your profile. Updates are queued for approval unless --auto-approve is set.
     
+    Use --type resume for resumes/CVs to extract experience, education, skills, etc.
+    
     Requires GOOGLE_API_KEY or OPENAI_API_KEY environment variable.
     """
     from rich.progress import Progress, SpinnerColumn, TextColumn
 
-    from tilde.ingest.extractor import extract_profile_updates
     from tilde.ingest.loader import load_document
     from tilde.updates import get_update_queue
 
@@ -169,18 +171,28 @@ def ingest(
 
     rprint(f"[dim]Document loaded:[/dim] {doc.title} ({len(doc.content):,} chars)")
 
-    # Extract updates
+    # Extract updates - use resume extractor if type is resume
     with Progress(
         SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
         console=console,
     ) as progress:
-        progress.add_task("Extracting profile insights...", total=None)
-        try:
-            updates = extract_profile_updates(doc, topic, model)
-        except RuntimeError as e:
-            rprint(f"[red]Error:[/red] {e}")
-            raise typer.Exit(1)
+        if doc_type == "resume":
+            progress.add_task("Extracting resume data...", total=None)
+            from tilde.ingest.resume_extractor import extract_from_resume
+            try:
+                updates = extract_from_resume(doc, model)
+            except RuntimeError as e:
+                rprint(f"[red]Error:[/red] {e}")
+                raise typer.Exit(1)
+        else:
+            progress.add_task("Extracting profile insights...", total=None)
+            from tilde.ingest.extractor import extract_profile_updates
+            try:
+                updates = extract_profile_updates(doc, topic, model)
+            except RuntimeError as e:
+                rprint(f"[red]Error:[/red] {e}")
+                raise typer.Exit(1)
 
     if not updates:
         rprint("[yellow]No profile updates could be extracted from this document.[/yellow]")

@@ -1,11 +1,10 @@
 """Tests for tilde schema."""
 
 from tilde.schema import (
-    BookLearned,
-    DomainKnowledge,
     Identity,
-    PaperWritten,
-    ProjectCreated,
+    Knowledge,
+    KnowledgeSource,
+    Skill,
     TeamContext,
     TechStack,
     TildeProfile,
@@ -37,48 +36,26 @@ def test_tech_stack_defaults():
     assert tech.environment is None
 
 
-def test_book_learned():
-    """Test BookLearned model."""
-    book = BookLearned(
+def test_knowledge_source():
+    """Test KnowledgeSource model."""
+    source = KnowledgeSource(
         title="Designing Data-Intensive Applications",
+        source_type="book",
         insights=["Prefer append-only logs", "Understand CAP theorem"],
     )
-    assert book.title == "Designing Data-Intensive Applications"
-    assert len(book.insights) == 2
+    assert source.title == "Designing Data-Intensive Applications"
+    assert source.source_type == "book"
+    assert len(source.insights) == 2
 
 
-def test_paper_written():
-    """Test PaperWritten model."""
-    paper = PaperWritten(
-        title="Authenticated Online Data Integration Services",
-        venue="SIGMOD 2015",
-        topics=["data integration", "authentication"],
-    )
-    assert paper.title == "Authenticated Online Data Integration Services"
-    assert paper.venue == "SIGMOD 2015"
-
-
-def test_project_created():
-    """Test ProjectCreated model."""
-    project = ProjectCreated(
-        name="tilde",
-        description="Local-first MCP profile server",
-        technologies=["Python", "MCP"],
-    )
-    assert project.name == "tilde"
-
-
-def test_domain_knowledge():
-    """Test DomainKnowledge with all fields."""
-    dk = DomainKnowledge(
+def test_knowledge():
+    """Test Knowledge with all fields."""
+    knowledge = Knowledge(
         domains={"finance": "Technical indicators"},
-        books_learned=[BookLearned(title="DDIA")],
-        papers_written=[PaperWritten(title="Test Paper")],
-        projects_created=[ProjectCreated(name="test")],
-        hobbies=["Photography"],
+        sources=[KnowledgeSource(title="DDIA", source_type="book")],
     )
-    assert len(dk.books_learned) == 1
-    assert len(dk.hobbies) == 1
+    assert len(knowledge.sources) == 1
+    assert knowledge.domains["finance"] == "Technical indicators"
 
 
 def test_full_profile():
@@ -115,11 +92,117 @@ def test_profile_from_dict():
         "user_profile": {
             "identity": {"name": "Allen", "role": "SWE"},
             "tech_stack": {"languages": ["Python", "TypeScript"]},
-            "domain_knowledge": {
-                "books_learned": [{"title": "DDIA", "insights": ["Log-based"]}]
+            "knowledge": {
+                "sources": [{"title": "DDIA", "source_type": "book", "insights": ["Log-based"]}]
             },
         },
     }
     profile = TildeProfile.model_validate(data)
     assert profile.user_profile.identity.name == "Allen"
-    assert len(profile.user_profile.domain_knowledge.books_learned) == 1
+    assert len(profile.user_profile.knowledge.sources) == 1
+
+
+# =============================================================================
+# Skill tests
+# =============================================================================
+
+
+def test_skill_model():
+    """Test Skill model with all fields."""
+    skill = Skill(
+        name="Prompt Engineering",
+        description="Crafting effective prompts for LLMs",
+        visibility="public",
+        tags=["AI", "LLM"],
+    )
+    assert skill.name == "Prompt Engineering"
+    assert skill.description == "Crafting effective prompts for LLMs"
+    assert skill.visibility == "public"
+    assert len(skill.tags) == 2
+
+
+def test_skill_defaults():
+    """Test Skill model with just required fields."""
+    skill = Skill(name="Python")
+    assert skill.name == "Python"
+    assert skill.description is None
+    assert skill.visibility == "public"
+    assert skill.tags == []
+
+
+def test_skill_visibility_options():
+    """Test different visibility settings for skills."""
+    public_skill = Skill(name="Public", visibility="public")
+    private_skill = Skill(name="Private", visibility="private")
+    team_skill = Skill(name="Team", visibility="team")
+
+    assert public_skill.visibility == "public"
+    assert private_skill.visibility == "private"
+    assert team_skill.visibility == "team"
+
+
+# =============================================================================
+# Knowledge source types
+# =============================================================================
+
+
+def test_knowledge_source_types():
+    """Test KnowledgeSource with different source types."""
+    book = KnowledgeSource(title="DDIA", source_type="book")
+    doc = KnowledgeSource(title="LangChain Docs", source_type="document", url="https://docs.langchain.com")
+    course = KnowledgeSource(title="ML Course", source_type="course")
+
+    assert book.source_type == "book"
+    assert doc.source_type == "document"
+    assert doc.url == "https://docs.langchain.com"
+    assert course.source_type == "course"
+
+
+# =============================================================================
+# Extensibility tests
+# =============================================================================
+
+
+def test_identity_extra_fields():
+    """Test Identity accepts arbitrary extra fields."""
+    identity = Identity(
+        name="Allen",
+        language="English, Mandarin",  # extra field
+        github="topskychen",  # extra field
+        timezone="America/Los_Angeles",  # extra field
+    )
+    assert identity.name == "Allen"
+    assert identity.language == "English, Mandarin"
+    assert identity.github == "topskychen"
+    assert identity.timezone == "America/Los_Angeles"
+
+
+def test_extra_fields_serialization():
+    """Test extra fields round-trip through serialization."""
+    profile = TildeProfile(
+        user_profile=UserProfile(
+            identity=Identity(name="Test", custom_field="custom_value"),
+        )
+    )
+    data = profile.model_dump()
+    assert data["user_profile"]["identity"]["custom_field"] == "custom_value"
+
+    # Reload from dict
+    reloaded = TildeProfile.model_validate(data)
+    assert reloaded.user_profile.identity.custom_field == "custom_value"
+
+
+def test_profile_with_skills():
+    """Test complete profile with skills."""
+    profile = TildeProfile(
+        user_profile=UserProfile(
+            identity=Identity(name="Allen"),
+            skills=[
+                Skill(name="Python", visibility="public"),
+                Skill(name="Trading", visibility="private"),
+            ],
+        )
+    )
+    assert len(profile.user_profile.skills) == 2
+    public_skills = [s for s in profile.user_profile.skills if s.visibility == "public"]
+    assert len(public_skills) == 1

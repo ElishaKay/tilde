@@ -43,11 +43,15 @@ Every time you switch AI tools, you face the same issues:
 ## Features
 
 - **🏠 Local-First**: All data stays on your machine
-- **📋 Structured Profiles**: Identity, tech stack, domain knowledge, team context
+- **📋 Structured Profiles**: Identity, tech stack, knowledge, skills
 - **🔌 MCP Standard**: Works with any MCP-compliant agent
 - **✏️ Human-in-the-Loop**: Agents can *propose* updates, you *approve* them
-- **📚 Document Learning**: Feed in books/docs to build domain expertise *(coming soon)*
-- **👥 Team Sync**: Share coding standards across your team *(coming soon)*
+- **🔧 Extensible Schema**: Add custom fields without modifying code
+- **🔒 Skills Privacy**: Control which skills are visible to agents (public/private/team)
+- **🤖 Agent-Callable Skills**: Define skills that AI agents can invoke on your behalf
+- **📄 Resume Import**: Bootstrap your profile from existing resume/CV
+- **📚 Knowledge Sources**: Books, docs, courses, articles - unified learning model
+- **👥 Team Sync**: Share coding standards across your team
 
 ---
 
@@ -109,6 +113,9 @@ user_profile:
     name: "Allen"
     role: "Senior Software Engineer"
     years_experience: 12
+    # Add any custom fields you need:
+    language: "English, Mandarin"
+    github: "topskychen"
 
   tech_stack:
     languages:
@@ -121,38 +128,33 @@ user_profile:
       - "Avoid heavy ORMs; prefer raw SQL or lightweight wrappers"
     environment: "MacOS, Docker, Kubernetes"
 
-  domain_knowledge:
+  # Knowledge sources: books, docs, courses, articles, etc.
+  knowledge:
     domains:
       finance: "Focus on technical indicators, backtesting, and risk-adjusted returns"
       distributed_systems: "Expertise in consensus algorithms and fault tolerance"
     
-    # Books that shaped your thinking (auto-extracted insights)
-    books_learned:
+    sources:
       - title: "Designing Data-Intensive Applications"
+        source_type: "book"
         insights:
           - "Prefer append-only logs over mutable state"
           - "Understand CAP theorem tradeoffs before choosing databases"
-      - title: "A Random Walk Down Wall Street"
+      - title: "LangChain Documentation"
+        source_type: "document"
+        url: "https://docs.langchain.com"
         insights:
-          - "Favor index funds over active stock picking"
-          - "Be skeptical of technical analysis claims"
-    
-    # Your published work
-    papers_written:
-      - title: "Authenticated Online Data Integration Services"
-        venue: "SIGMOD 2015"
-        topics: ["data integration", "authentication"]
-    
-    # Projects you've built (can be auto-extracted from GitHub)
-    projects_created:
-      - name: "tilde"
-        description: "Local-first MCP profile server"
-        technologies: ["Python", "MCP", "YAML"]
-      - name: "backtester"
-        description: "Financial backtesting framework"
-        technologies: ["Python", "pandas", "numpy"]
-    
-    hobbies: ["Photography", "Hiking"]
+          - "Use LCEL for building chains"
+
+  # Skills with privacy controls
+  skills:
+    - name: "Prompt Engineering"
+      visibility: "public"
+      tags: ["AI", "LLM"]
+    - name: "Trading Strategies"
+      visibility: "private"
+    - name: "Team Code Review"
+      visibility: "team"
 
 team_context:
   organization: "MyStartup Inc."
@@ -172,9 +174,14 @@ tilde exposes these resources to agents:
 | Resource URI | Description |
 |-------------|-------------|
 | `tilde://user/profile` | Full user profile |
-| `tilde://user/identity` | Name, role, experience |
+| `tilde://user/identity` | Name, role, experience, custom fields |
 | `tilde://user/tech_stack` | Languages, preferences, environment |
-| `tilde://user/domains` | Domain knowledge entries |
+| `tilde://user/knowledge` | Knowledge sources, domains, projects |
+| `tilde://user/skills` | Skills (filtered by visibility) |
+| `tilde://user/experience` | Work history |
+| `tilde://user/education` | Education background |
+| `tilde://user/projects` | Personal/open-source projects |
+| `tilde://user/publications` | Papers and publications |
 | `tilde://team/context` | Team coding standards and patterns |
 
 ---
@@ -216,6 +223,29 @@ tilde ingest notes.md --dry-run
 # Auto-approve high-confidence updates
 tilde ingest paper.pdf --auto-approve 0.8
 ```
+
+### Resume Import
+
+Bootstrap your profile from an existing resume:
+
+```bash
+# Import resume (PDF, DOCX, or text)
+tilde ingest ~/Documents/resume.pdf --type resume
+
+# Preview what would be extracted
+tilde ingest resume.pdf --type resume --dry-run
+
+# Auto-approve high-confidence items
+tilde ingest resume.pdf --type resume --auto-approve 0.8
+```
+
+The resume importer extracts:
+- **Identity**: Name, role, years of experience
+- **Experience**: Work history with companies, roles, dates
+- **Education**: Degrees, institutions, graduation years
+- **Tech Stack**: Programming languages, frameworks, tools
+- **Projects**: Personal and open-source projects
+- **Publications**: Papers, patents, articles
 
 ### Team Management
 
