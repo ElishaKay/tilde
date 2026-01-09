@@ -138,12 +138,56 @@ async def list_tools() -> list[Tool]:
                 "properties": {},
             },
         ),
+        Tool(
+            name="propose_update",
+            description="Propose an update to the user's profile. The update will be queued for user approval - it will NOT be applied immediately. Use this when you learn something new about the user that should be remembered.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "field_path": {
+                        "type": "string",
+                        "description": "Dot-separated path to the field to update. Examples: 'user_profile.tech_stack.preferences', 'user_profile.identity.role', 'user_profile.domain_knowledge.domains.finance'",
+                    },
+                    "proposed_value": {
+                        "description": "The value to set, append, or remove. Can be any JSON-serializable value.",
+                    },
+                    "action": {
+                        "type": "string",
+                        "description": "The type of update: 'set' to replace the value, 'append' to add to a list, 'remove' to remove from a list.",
+                        "enum": ["set", "append", "remove"],
+                        "default": "set",
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Explain why you're proposing this update. This helps the user decide whether to approve it.",
+                    },
+                    "confidence": {
+                        "type": "number",
+                        "description": "How confident you are in this update (0-1). Higher values indicate stronger evidence from the conversation.",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "default": 0.5,
+                    },
+                },
+                "required": ["field_path", "proposed_value", "reason"],
+            },
+        ),
+        Tool(
+            name="list_pending_updates",
+            description="List all pending profile updates that are awaiting user approval.",
+            inputSchema={
+                "type": "object",
+                "properties": {},
+            },
+        ),
     ]
 
 
 @server.call_tool()
 async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
     """Handle tool calls."""
+    from tilde.updates import get_update_queue
+
     profile = _get_profile()
 
     if name == "get_profile":
@@ -154,6 +198,33 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
     elif name == "get_team_context":
         text = _profile_to_text(profile, "team")
         return [TextContent(type="text", text=text)]
+
+    elif name == "propose_update":
+        queue = get_update_queue()
+        update_id = queue.propose(
+            field_path=arguments["field_path"],
+            proposed_value=arguments["proposed_value"],
+            action=arguments.get("action", "set"),
+            reason=arguments.get("reason"),
+            source_agent=server.name,
+            confidence=arguments.get("confidence", 0.5),
+        )
+        return [TextContent(
+            type="text",
+            text=f"Update proposed (ID: {update_id}). The user will be notified and can approve or reject this update using `tilde pending` and `tilde approve {update_id}`.",
+        )]
+
+    elif name == "list_pending_updates":
+        queue = get_update_queue()
+        pending = queue.list_pending()
+        if not pending:
+            return [TextContent(type="text", text="No pending updates.")]
+        
+        updates_text = json.dumps(
+            [u.to_display_dict() for u in pending],
+            indent=2,
+        )
+        return [TextContent(type="text", text=f"Pending updates:\n{updates_text}")]
 
     else:
         raise ValueError(f"Unknown tool: {name}")

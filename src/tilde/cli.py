@@ -140,5 +140,134 @@ def serve() -> None:
     server_main()
 
 
+@app.command()
+def pending() -> None:
+    """List pending profile updates from agents."""
+    from rich.table import Table
+
+    from tilde.updates import get_update_queue
+
+    queue = get_update_queue()
+    updates = queue.list_pending()
+
+    if not updates:
+        rprint("[dim]No pending updates.[/dim]")
+        return
+
+    table = Table(title="Pending Updates")
+    table.add_column("ID", style="cyan")
+    table.add_column("Field", style="green")
+    table.add_column("Action")
+    table.add_column("Value")
+    table.add_column("Reason", style="dim")
+    table.add_column("Confidence")
+
+    for u in updates:
+        value_str = str(u.proposed_value)
+        if len(value_str) > 30:
+            value_str = value_str[:27] + "..."
+        
+        table.add_row(
+            u.id,
+            u.field_path,
+            u.action,
+            value_str,
+            u.reason or "",
+            f"{u.confidence:.0%}",
+        )
+
+    console.print(table)
+    rprint("\n[dim]Use[/dim] tilde approve <id> [dim]or[/dim] tilde reject <id>")
+
+
+@app.command()
+def approve(
+    update_id: str = typer.Argument(..., help="ID of the update to approve"),
+) -> None:
+    """Approve a pending update and apply it to your profile."""
+    from tilde.updates import apply_update_to_profile, get_update_queue
+
+    queue = get_update_queue()
+    update = queue.approve(update_id)
+
+    if not update:
+        rprint(f"[red]Update '{update_id}' not found.[/red]")
+        raise typer.Exit(1)
+
+    # Apply the update to the profile
+    storage = get_storage()
+    profile = storage.load()
+    profile_dict = profile.model_dump()
+    
+    updated_dict = apply_update_to_profile(profile_dict, update)
+    updated_profile = TildeProfile.model_validate(updated_dict)
+    storage.save(updated_profile)
+
+    rprint(f"[green]✓[/green] Approved and applied update [cyan]{update_id}[/cyan]")
+    rprint(f"  [dim]Field:[/dim] {update.field_path}")
+    rprint(f"  [dim]Action:[/dim] {update.action}")
+    rprint(f"  [dim]Value:[/dim] {update.proposed_value}")
+
+
+@app.command()
+def reject(
+    update_id: str = typer.Argument(..., help="ID of the update to reject"),
+) -> None:
+    """Reject a pending update."""
+    from tilde.updates import get_update_queue
+
+    queue = get_update_queue()
+    update = queue.reject(update_id)
+
+    if not update:
+        rprint(f"[red]Update '{update_id}' not found.[/red]")
+        raise typer.Exit(1)
+
+    rprint(f"[yellow]✗[/yellow] Rejected update [cyan]{update_id}[/cyan]")
+    rprint(f"  [dim]Field:[/dim] {update.field_path}")
+
+
+@app.command()
+def log(
+    limit: int = typer.Option(10, "--limit", "-n", help="Number of entries to show"),
+) -> None:
+    """Show recent update history."""
+    from rich.table import Table
+
+    from tilde.updates import get_update_queue
+
+    queue = get_update_queue()
+    entries = queue.get_log(limit)
+
+    if not entries:
+        rprint("[dim]No update history.[/dim]")
+        return
+
+    table = Table(title="Update History")
+    table.add_column("Time", style="dim")
+    table.add_column("Status")
+    table.add_column("Field", style="green")
+    table.add_column("Value")
+    table.add_column("Agent", style="dim")
+
+    for entry in reversed(entries):
+        u = entry.update
+        value_str = str(u.proposed_value)
+        if len(value_str) > 25:
+            value_str = value_str[:22] + "..."
+        
+        status_style = "green" if entry.status == "approved" else "red"
+        
+        table.add_row(
+            entry.applied_at.strftime("%m/%d %H:%M"),
+            f"[{status_style}]{entry.status}[/{status_style}]",
+            u.field_path,
+            value_str,
+            u.source_agent,
+        )
+
+    console.print(table)
+
+
 if __name__ == "__main__":
     app()
