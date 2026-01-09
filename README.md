@@ -217,6 +217,26 @@ tilde ingest notes.md --dry-run
 tilde ingest paper.pdf --auto-approve 0.8
 ```
 
+### Team Management
+
+```bash
+# Create a team
+tilde team create myteam --name "My Startup" --org "ACME Corp"
+
+# Activate team context (applies to all profile queries)
+tilde team activate myteam
+
+# Sync team config from URL or git repo
+tilde team sync https://example.com/team.json --activate
+tilde team sync git@github.com:myorg/team-config.git --activate
+
+# List and manage teams
+tilde team list
+tilde team show
+tilde team edit
+tilde team deactivate
+```
+
 ---
 
 ## Roadmap
@@ -224,7 +244,7 @@ tilde ingest paper.pdf --auto-approve 0.8
 - [x] **Phase 1**: MVP with profile reading
 - [x] **Phase 2**: Agent-proposed updates with approval flow
 - [x] **Phase 3**: Document ingestion (books, PDFs)
-- [ ] **Phase 4**: Team sync for B2B use cases
+- [x] **Phase 4**: Team sync for B2B use cases
 
 ---
 

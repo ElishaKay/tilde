@@ -387,5 +387,194 @@ def log(
     console.print(table)
 
 
+# =============================================================================
+# Team Commands
+# =============================================================================
+
+team_app = typer.Typer(help="Manage team context.")
+app.add_typer(team_app, name="team")
+
+
+@team_app.command("create")
+def team_create(
+    team_id: str = typer.Argument(..., help="Unique team identifier"),
+    name: str = typer.Option(..., "--name", "-n", help="Team display name"),
+    org: str = typer.Option(None, "--org", "-o", help="Organization name"),
+) -> None:
+    """Create a new team configuration."""
+    from tilde.team.manager import get_team_manager
+
+    manager = get_team_manager()
+    
+    try:
+        config = manager.create_team(team_id, name, org)
+        rprint(f"[green]✓[/green] Created team [cyan]{team_id}[/cyan]")
+        rprint(f"  [dim]Name:[/dim] {config.team_name}")
+        if config.organization:
+            rprint(f"  [dim]Organization:[/dim] {config.organization}")
+        rprint(f"\n[dim]Activate with:[/dim] tilde team activate {team_id}")
+    except ValueError as e:
+        rprint(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1)
+
+
+@team_app.command("list")
+def team_list() -> None:
+    """List all available teams."""
+    from rich.table import Table
+
+    from tilde.team.manager import get_team_manager
+
+    manager = get_team_manager()
+    teams = manager.list_teams()
+    active_id = manager.get_active_team_id()
+
+    if not teams:
+        rprint("[dim]No teams configured.[/dim]")
+        rprint("[dim]Create one with:[/dim] tilde team create <id> --name 'Team Name'")
+        return
+
+    table = Table(title="Teams")
+    table.add_column("ID", style="cyan")
+    table.add_column("Name")
+    table.add_column("Organization", style="dim")
+    table.add_column("Active")
+
+    for team_id in teams:
+        config = manager.get_team(team_id)
+        if config:
+            is_active = "✓" if team_id == active_id else ""
+            table.add_row(
+                team_id,
+                config.team_name,
+                config.organization or "",
+                f"[green]{is_active}[/green]",
+            )
+
+    console.print(table)
+
+
+@team_app.command("show")
+def team_show(
+    team_id: str = typer.Argument(None, help="Team ID (default: active team)"),
+) -> None:
+    """Show team configuration."""
+    import yaml
+
+    from tilde.team.manager import get_team_manager
+
+    manager = get_team_manager()
+    
+    if team_id is None:
+        team_id = manager.get_active_team_id()
+        if not team_id:
+            rprint("[yellow]No active team. Specify a team ID or activate one.[/yellow]")
+            raise typer.Exit(1)
+
+    config = manager.get_team(team_id)
+    if not config:
+        rprint(f"[red]Team '{team_id}' not found.[/red]")
+        raise typer.Exit(1)
+
+    data = config.model_dump(exclude_none=True)
+    yaml_str = yaml.dump(data, default_flow_style=False, allow_unicode=True, sort_keys=False)
+    syntax = Syntax(yaml_str, "yaml", theme="monokai", line_numbers=False)
+    console.print(syntax)
+
+
+@team_app.command("activate")
+def team_activate(
+    team_id: str = typer.Argument(..., help="Team ID to activate"),
+) -> None:
+    """Activate a team context."""
+    from tilde.team.manager import get_team_manager
+
+    manager = get_team_manager()
+    
+    try:
+        config = manager.activate_team(team_id)
+        rprint(f"[green]✓[/green] Activated team [cyan]{team_id}[/cyan]")
+        rprint(f"  [dim]Team context will be included in profile responses.[/dim]")
+    except ValueError as e:
+        rprint(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1)
+
+
+@team_app.command("deactivate")
+def team_deactivate() -> None:
+    """Deactivate the current team context."""
+    from tilde.team.manager import get_team_manager
+
+    manager = get_team_manager()
+    active = manager.get_active_team_id()
+    
+    if not active:
+        rprint("[yellow]No team is currently active.[/yellow]")
+        return
+    
+    manager.deactivate_team()
+    rprint(f"[yellow]✗[/yellow] Deactivated team [cyan]{active}[/cyan]")
+
+
+@team_app.command("sync")
+def team_sync(
+    source: str = typer.Argument(..., help="Source: file path, URL, or git repo"),
+    activate: bool = typer.Option(False, "--activate", "-a", help="Activate the team after syncing"),
+) -> None:
+    """Sync team configuration from a source.
+    
+    Supports local files, HTTP URLs, and git repositories.
+    """
+    from tilde.team.sync import get_team_sync
+
+    sync = get_team_sync()
+    result = sync.auto_sync(source)
+
+    if result.success:
+        rprint(f"[green]✓[/green] {result.message}")
+        if result.changes:
+            for change in result.changes:
+                rprint(f"  [dim]•[/dim] {change}")
+        
+        if activate and result.team_id:
+            from tilde.team.manager import get_team_manager
+            manager = get_team_manager()
+            manager.activate_team(result.team_id)
+            rprint(f"[green]✓[/green] Activated team [cyan]{result.team_id}[/cyan]")
+    else:
+        rprint(f"[red]✗[/red] {result.message}")
+        raise typer.Exit(1)
+
+
+@team_app.command("edit")
+def team_edit(
+    team_id: str = typer.Argument(None, help="Team ID (default: active team)"),
+) -> None:
+    """Edit team configuration in your default editor."""
+    import os
+    import subprocess
+
+    from tilde.team.manager import get_team_manager
+
+    manager = get_team_manager()
+    
+    if team_id is None:
+        team_id = manager.get_active_team_id()
+        if not team_id:
+            rprint("[yellow]No active team. Specify a team ID.[/yellow]")
+            raise typer.Exit(1)
+
+    config = manager.get_team(team_id)
+    if not config:
+        rprint(f"[red]Team '{team_id}' not found.[/red]")
+        raise typer.Exit(1)
+
+    path = manager._get_team_path(team_id)
+    editor = os.environ.get("EDITOR", "vim")
+    
+    rprint(f"Opening {path} in {editor}...")
+    subprocess.run([editor, str(path)])
+
+
 if __name__ == "__main__":
     app()
