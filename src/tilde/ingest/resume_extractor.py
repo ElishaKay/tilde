@@ -3,6 +3,7 @@
 import json
 from typing import Any
 
+from tilde.config import call_llm
 from tilde.ingest.loader import Document
 from tilde.updates import PendingUpdate
 
@@ -89,45 +90,6 @@ IMPORTANT:
 """
 
 
-def _call_llm(prompt: str, model: str = "gemini-2.0-flash") -> str:
-    """Call an LLM to process the prompt."""
-    import os
-
-    # Try Google Gemini first
-    google_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-    if google_key:
-        try:
-            from google import genai
-
-            client = genai.Client(api_key=google_key)
-            response = client.models.generate_content(
-                model=model,
-                contents=prompt,
-            )
-            return response.text or ""
-        except ImportError:
-            pass  # Fall through to OpenAI
-
-    # Try OpenAI
-    openai_key = os.environ.get("OPENAI_API_KEY")
-    if openai_key:
-        try:
-            from openai import OpenAI
-
-            client = OpenAI(api_key=openai_key)
-            response = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[{"role": "user", "content": prompt}],
-            )
-            return response.choices[0].message.content or ""
-        except ImportError:
-            pass
-
-    raise RuntimeError(
-        "No LLM API key found. Set GOOGLE_API_KEY or OPENAI_API_KEY environment variable. "
-        "Install the SDK with: uv add google-genai or uv add openai"
-    )
-
 
 def _parse_resume_response(response: str) -> dict[str, Any]:
     """Parse the LLM response to extract resume data."""
@@ -156,7 +118,7 @@ def _parse_resume_response(response: str) -> dict[str, Any]:
 
 def extract_from_resume(
     document: Document,
-    model: str = "gemini-2.0-flash",
+    model: str | None = None,
 ) -> list[PendingUpdate]:
     """Extract profile updates from a resume using LLM.
 
@@ -170,7 +132,7 @@ def extract_from_resume(
     prompt = RESUME_EXTRACTION_PROMPT.format(content=document.content)
 
     try:
-        response = _call_llm(prompt, model)
+        response = call_llm(prompt, model)
         data = _parse_resume_response(response)
     except Exception as e:
         import logging

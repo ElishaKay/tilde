@@ -2,9 +2,9 @@
 
 > *Your AI agents' home directory*
 
-**tilde** is a local-first, privacy-centric [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that acts as the universal memory and profile layer for AI Agents.
+**tilde** is a privacy-first [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that acts as the universal memory and profile layer for AI Agents.
 
-Configure once. Use everywhere. Keep your data local.
+Configure once. Use everywhere. Your data, your control.
 
 ---
 
@@ -14,14 +14,14 @@ Every time you switch AI tools, you face the same issues:
 
 - **🔄 Repetition**: "I'm a Senior SWE", "I prefer Python", "Don't use ORMs"
 - **🧩 Fragmentation**: Preferences learned in Cursor aren't available in Claude
-- **🔒 Privacy Risk**: Hesitant to upload personal context to cloud providers
+- **🔒 Privacy Concerns**: Unsure who has access to your personal context
 
 ## The Solution
 
 **tilde** acts as a "digital passport" that your AI agents can read:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
+┌────────────────────────────────────────────────────────────┐
 │  Claude Desktop  │   Cursor   │  Windsurf  │  Your Agent   │
 └────────┬─────────┴─────┬──────┴─────┬──────┴───────┬───────┘
          │               │            │              │
@@ -42,7 +42,7 @@ Every time you switch AI tools, you face the same issues:
 
 ## Features
 
-- **🏠 Local-First**: All data stays on your machine
+- **🏠 Local-First**: Your data stays on your machine by default
 - **📋 Structured Profiles**: Identity, tech stack, knowledge, skills
 - **🔌 MCP Standard**: Works with any MCP-compliant agent
 - **✏️ Human-in-the-Loop**: Agents can *propose* updates, you *approve* them
@@ -110,59 +110,66 @@ schema_version: "1.0.0"
 
 user_profile:
   identity:
-    name: "Allen"
-    role: "Senior Software Engineer"
-    years_experience: 12
+    name: "John Doe"
+    role: "Full Stack Developer"
+    years_experience: 10
     # Add any custom fields you need:
-    language: "English, Mandarin"
-    github: "topskychen"
+    timezone: "America/Los_Angeles"
+    pronouns: "they/them"
 
   tech_stack:
     languages:
-      - Python
-      - C++
       - TypeScript
+      - Python
+      - Go
+    frameworks:
+      - React
+      - FastAPI
+      - Next.js
     preferences:
-      - "Prefer functional programming patterns"
-      - "Use Vim keybindings"
-      - "Avoid heavy ORMs; prefer raw SQL or lightweight wrappers"
-    environment: "MacOS, Docker, Kubernetes"
+      - "Prefer composition over inheritance"
+      - "Write tests before implementation (TDD)"
+      - "Use descriptive variable names over comments"
+    environment: "VS Code, Docker, Linux/MacOS"
 
   # Knowledge sources: books, docs, courses, articles, etc.
   knowledge:
     domains:
-      finance: "Focus on technical indicators, backtesting, and risk-adjusted returns"
-      distributed_systems: "Expertise in consensus algorithms and fault tolerance"
+      web_development: "Focus on performance and accessibility"
+      ml_ops: "Experience deploying ML models to production"
     
     sources:
-      - title: "Designing Data-Intensive Applications"
+      - title: "Clean Code"
         source_type: "book"
         insights:
-          - "Prefer append-only logs over mutable state"
-          - "Understand CAP theorem tradeoffs before choosing databases"
-      - title: "LangChain Documentation"
+          - "Functions should do one thing"
+          - "Prefer meaningful names over documentation"
+      - title: "React Documentation"
         source_type: "document"
-        url: "https://docs.langchain.com"
+        url: "https://react.dev"
         insights:
-          - "Use LCEL for building chains"
+          - "Prefer Server Components for data fetching"
 
-  # Skills with privacy controls
+  # Agent-callable skills (Anthropic SKILL.md format)
   skills:
-    - name: "Prompt Engineering"
+    - name: "code-formatter"
+      description: "Format code using project conventions"
       visibility: "public"
-      tags: ["AI", "LLM"]
-    - name: "Trading Strategies"
-      visibility: "private"
-    - name: "Team Code Review"
+      tags: ["automation", "code-quality"]
+    - name: "deploy-staging"
+      description: "Deploy current branch to staging environment"
       visibility: "team"
+    - name: "expense-reporter"
+      description: "Generate expense reports from receipts"
+      visibility: "private"
 
 team_context:
-  organization: "MyStartup Inc."
-  coding_standards: "PEP8 strict, 100% test coverage required for core modules"
-  architecture_patterns: "Microservices via gRPC"
+  organization: "Acme Corp"
+  coding_standards: "ESLint + Prettier, PR reviews required"
+  architecture_patterns: "Monorepo with shared packages"
   do_not_use:
-    - "Pickle serialization"
-    - "frontend-heavy logic"
+    - "jQuery"
+    - "Class components in React"
 ```
 
 ---
@@ -203,6 +210,7 @@ tilde exposes these resources to agents:
 tilde init                    # Create default profile
 tilde show                    # Display current profile
 tilde edit                    # Open profile in $EDITOR
+tilde config                  # Show current configuration
 tilde pending                 # List pending agent updates
 tilde approve <id>            # Approve an update
 tilde reject <id>             # Reject an update
@@ -312,8 +320,92 @@ from tilde.storage import get_storage
 storage = get_storage(backend='sqlite')
 print(storage.query('%languages%'))
 "
+```
 
-# Mem0 requires: uv add mem0ai  (and OPENAI_API_KEY for embeddings)
+---
+
+## Configuration
+
+tilde uses a centralized configuration for LLM and embedding settings. Configuration is stored in `~/.tilde/config.yaml` and can be synced across devices.
+
+### Configuration Priority
+
+1. **Environment variables** (highest priority)
+2. **Config file** (`~/.tilde/config.yaml`)
+3. **Built-in defaults** (lowest priority)
+
+### Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `GOOGLE_API_KEY` | Google/Gemini API key (primary) | Required |
+| `OPENAI_API_KEY` | OpenAI API key (fallback) | Optional |
+| `TILDE_LLM_MODEL` | LLM model for document ingestion | `gemini-3-flash-preview` |
+| `TILDE_EMBEDDING_MODEL` | Embedding model for semantic search | `gemini-embedding-001` |
+| `TILDE_STORAGE` | Storage backend (yaml, sqlite, mem0) | `yaml` |
+| `TILDE_PROFILE` | Custom profile path | `~/.tilde/profile.yaml` |
+
+### Managing Configuration
+
+```bash
+# View current configuration
+tilde config
+
+# Save settings to config file (for syncing across devices)
+tilde config --save
+
+# Modify a setting and save
+tilde config --set llm_model=gemini-1.5-pro
+
+# Show config file path
+tilde config --path
+```
+
+> **Note**: API keys are NEVER saved to the config file for security. Always set them via environment variables.
+
+### Quick Setup
+
+```bash
+# Minimal setup (just one API key!)
+export GOOGLE_API_KEY="your-google-api-key"
+
+# Save your settings for this device
+tilde config --save
+
+# Now you can use all features
+tilde ingest paper.pdf
+```
+
+### Syncing Across Devices
+
+The config file at `~/.tilde/config.yaml` is designed to be synced:
+
+1. **Via dotfiles repo**: Add `~/.tilde/` to your dotfiles
+2. **Via cloud sync**: Dropbox, iCloud, or similar
+3. **Manually**: Copy the file to new devices
+
+Example config file:
+```yaml
+llm_model: gemini-3-flash-preview
+llm_temperature: 0.7
+embedding_model: gemini-embedding-001
+embedding_dimensions: 768
+storage_backend: yaml
+```
+
+### Programmatic Configuration
+
+```python
+from tilde.config import get_config, call_llm, get_embedding, save_config
+
+# Check current config
+config = get_config()
+print(f"Provider: {config.provider}")
+print(f"LLM Model: {config.llm_model}")
+
+# Use directly
+response = call_llm("Summarize this document...")
+embedding = get_embedding("Some text to embed")
 ```
 
 ---
@@ -340,9 +432,9 @@ In Unix, `~` (tilde) represents your home directory — the place where your per
 
 ## Philosophy
 
-1. **Local Sovereignty**: Your data, your machine, your rules
+1. **Your Data, Your Control**: Local by default, sync only if you choose
 2. **Human-in-the-Loop**: Agents propose, humans decide
-3. **Composable**: Works with any MCP-compliant tool
+3. **Portable & Open**: Export anytime, no lock-in, works with any MCP tool
 4. **Progressive Disclosure**: Start simple, add complexity as needed
 
 ---
@@ -360,5 +452,5 @@ PRs welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 ---
 
 <p align="center">
-  <i>Configure once. Use everywhere.</i>
+  <i>Configure once. Use everywhere. Your data, your control.</i>
 </p>

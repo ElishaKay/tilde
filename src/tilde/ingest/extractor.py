@@ -1,9 +1,9 @@
 """LLM-based profile extraction from documents."""
 
 import json
-import os
 from typing import Any
 
+from tilde.config import call_llm
 from tilde.ingest.loader import Document
 from tilde.updates import PendingUpdate
 
@@ -54,50 +54,6 @@ If no relevant information can be extracted, return an empty array: []
 IMPORTANT: Only extract information that would genuinely help an AI assistant understand the user's expertise and preferences. Be selective and focus on high-value insights."""
 
 
-def _call_llm(prompt: str, model: str = "gemini-2.0-flash") -> str:
-    """Call an LLM to process the prompt.
-    
-    Currently supports:
-    - Google Gemini (via google-genai)
-    - OpenAI (via openai)
-    
-    Set GOOGLE_API_KEY or OPENAI_API_KEY environment variable.
-    """
-    # Try Google Gemini first
-    google_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-    if google_key:
-        try:
-            from google import genai
-            
-            client = genai.Client(api_key=google_key)
-            response = client.models.generate_content(
-                model=model,
-                contents=prompt,
-            )
-            return response.text or ""
-        except ImportError:
-            pass  # Fall through to OpenAI
-    
-    # Try OpenAI
-    openai_key = os.environ.get("OPENAI_API_KEY")
-    if openai_key:
-        try:
-            from openai import OpenAI
-            
-            client = OpenAI(api_key=openai_key)
-            response = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[{"role": "user", "content": prompt}],
-            )
-            return response.choices[0].message.content or ""
-        except ImportError:
-            pass
-    
-    raise RuntimeError(
-        "No LLM API key found. Set GOOGLE_API_KEY or OPENAI_API_KEY environment variable. "
-        "Install the SDK with: uv add google-genai or uv add openai"
-    )
-
 
 def _parse_llm_response(response: str) -> list[dict[str, Any]]:
     """Parse the LLM response to extract updates."""
@@ -129,7 +85,7 @@ def _parse_llm_response(response: str) -> list[dict[str, Any]]:
 def extract_profile_updates(
     document: Document,
     topic: str | None = None,
-    model: str = "gemini-2.0-flash",
+    model: str | None = None,
     max_chunks: int = 5,
 ) -> list[PendingUpdate]:
     """Extract profile updates from a document using an LLM.
@@ -162,7 +118,7 @@ def extract_profile_updates(
         )
         
         try:
-            response = _call_llm(prompt, model)
+            response = call_llm(prompt, model)
             updates_data = _parse_llm_response(response)
             
             for data in updates_data:
@@ -194,7 +150,7 @@ def extract_profile_updates(
 def ingest_document(
     path: str,
     topic: str | None = None,
-    model: str = "gemini-2.0-flash",
+    model: str | None = None,
     auto_approve_threshold: float | None = None,
 ) -> list[str]:
     """Convenience function to ingest a document and queue updates.

@@ -137,7 +137,7 @@ def ingest(
     document_path: str = typer.Argument(..., help="Path to document (PDF, EPUB, TXT, MD)"),
     topic: str = typer.Option(None, "--topic", "-t", help="Topic hint for extraction"),
     doc_type: str = typer.Option(None, "--type", help="Document type: book, resume, paper, notes"),
-    model: str = typer.Option("gemini-2.0-flash", "--model", "-m", help="LLM model to use"),
+    model: str = typer.Option(None, "--model", "-m", help="LLM model (default: from config)"),
     auto_approve: float = typer.Option(None, "--auto-approve", help="Auto-approve updates above this confidence (0-1)"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be extracted without saving"),
 ) -> None:
@@ -149,7 +149,8 @@ def ingest(
     Use --type resume for resumes/CVs to extract experience, education, skills, etc.
     Use --type skill for Anthropic SKILL.md files to import agent skills.
     
-    Requires GOOGLE_API_KEY or OPENAI_API_KEY environment variable (except for skill type).
+    Requires GOOGLE_API_KEY environment variable (or OPENAI_API_KEY as fallback).
+    Configure default model with TILDE_LLM_MODEL environment variable.
     """
     from rich.progress import Progress, SpinnerColumn, TextColumn
 
@@ -273,6 +274,147 @@ def serve() -> None:
     from tilde.server import main as server_main
 
     server_main()
+
+
+@app.command()
+def config(
+    save: bool = typer.Option(False, "--save", "-s", help="Save current settings to config file"),
+    set_value: list[str] = typer.Option(None, "--set", help="Set a config value (format: key=value)"),
+    show_path: bool = typer.Option(False, "--path", "-p", help="Show config file path only"),
+) -> None:
+    """Show or modify tilde configuration.
+    
+    Configuration is loaded from ~/.tilde/config.yaml and can be overridden
+    via environment variables.
+    
+    Examples:
+        tilde config                    # Show current config
+        tilde config --save             # Save current settings to file
+        tilde config --set llm_model=gemini-1.5-pro
+        tilde config --set llm_model=gemini-1.5-pro --save
+    
+    Environment variables (override file settings):
+        GOOGLE_API_KEY: Google/Gemini API key (primary)
+        OPENAI_API_KEY: OpenAI API key (fallback)
+        TILDE_LLM_MODEL: Override LLM model
+        TILDE_EMBEDDING_MODEL: Override embedding model
+        TILDE_STORAGE: Storage backend (yaml, sqlite, mem0)
+    """
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from tilde.config import (
+        CONFIG_FILE_PATH,
+        get_config,
+        load_config_file,
+        reset_config,
+        save_config,
+    )
+
+    # Just show path if requested
+    if show_path:
+        print(CONFIG_FILE_PATH)
+        return
+
+    # Reset cache to pick up any changes
+    reset_config()
+    
+    # Apply --set values if provided
+    if set_value:
+        file_config = load_config_file()
+        for item in set_value:
+            if "=" not in item:
+                rprint(f"[red]Invalid format:[/red] {item}")
+                rprint("[dim]Use: --set key=value[/dim]")
+                raise typer.Exit(1)
+            key, value = item.split("=", 1)
+            
+            # Validate key
+            valid_keys = ["llm_model", "llm_temperature", "embedding_model", 
+                         "embedding_dimensions", "storage_backend"]
+            if key not in valid_keys:
+                rprint(f"[red]Unknown config key:[/red] {key}")
+                rprint(f"[dim]Valid keys: {', '.join(valid_keys)}[/dim]")
+                raise typer.Exit(1)
+            
+            # Convert types
+            if key in ["llm_temperature"]:
+                value = float(value)
+            elif key in ["embedding_dimensions"]:
+                value = int(value)
+            
+            file_config[key] = value
+            rprint(f"[green]✓[/green] Set {key} = {value}")
+        
+        # Save if --set was used (even without --save)
+        if save or set_value:
+            from tilde.config import TildeConfig
+            
+            cfg = TildeConfig(**file_config)
+            saved_path = save_config(cfg)
+            rprint(f"[green]✓[/green] Saved to [cyan]{saved_path}[/cyan]")
+            reset_config()
+            return
+
+    # Get current config
+    try:
+        cfg = get_config()
+        provider = cfg.provider
+        api_key_status = "[green]✓ Set[/green]"
+    except RuntimeError:
+        from tilde.config import TildeConfig
+        cfg = TildeConfig()
+        provider = "[red]Not configured[/red]"
+        api_key_status = "[red]✗ Missing[/red]"
+
+    # Check if config file exists
+    config_file_exists = CONFIG_FILE_PATH.exists()
+    config_file_status = "[green]exists[/green]" if config_file_exists else "[dim]not created[/dim]"
+
+    # Build configuration table
+    table = Table(show_header=False, box=None, padding=(0, 2))
+    table.add_column("Key", style="cyan")
+    table.add_column("Value")
+
+    table.add_row("Provider", provider)
+    table.add_row("API Key", api_key_status)
+    table.add_row("", "")
+    table.add_row("LLM Model", cfg.llm_model)
+    table.add_row("LLM Temperature", str(cfg.llm_temperature))
+    table.add_row("Embedding Model", cfg.embedding_model)
+    table.add_row("Embedding Dimensions", str(cfg.embedding_dimensions))
+    table.add_row("", "")
+    
+    # Storage info
+    storage = get_storage()
+    table.add_row("Storage Backend", cfg.storage_backend)
+    table.add_row("Storage Path", str(storage.path))
+    table.add_row("", "")
+    table.add_row("Config File", str(CONFIG_FILE_PATH))
+    table.add_row("Config File Status", config_file_status)
+
+    panel = Panel(
+        table,
+        title="[bold]tilde Configuration[/bold]",
+        border_style="blue",
+    )
+    console.print(panel)
+
+    # Show save hint if no config file
+    if not config_file_exists:
+        rprint("\n[dim]Save current settings with:[/dim] tilde config --save")
+
+    # Show environment variable hints if API key is missing
+    if provider == "[red]Not configured[/red]":
+        rprint("\n[yellow]⚠ No API key configured.[/yellow]")
+        rprint("[dim]Set one of these environment variables:[/dim]")
+        rprint("  export GOOGLE_API_KEY='your-key'  [dim]# Primary[/dim]")
+        rprint("  export OPENAI_API_KEY='your-key'  [dim]# Fallback[/dim]")
+    
+    # Handle --save without --set
+    if save and not set_value:
+        saved_path = save_config(cfg)
+        rprint(f"\n[green]✓[/green] Saved configuration to [cyan]{saved_path}[/cyan]")
 
 
 @app.command()

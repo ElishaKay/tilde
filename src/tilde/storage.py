@@ -235,7 +235,8 @@ class Mem0Storage:
     """Mem0-backed storage with semantic search capabilities.
     
     Requires: pip install mem0ai
-    And OPENAI_API_KEY environment variable for embeddings.
+    Uses Google embeddings by default (via GOOGLE_API_KEY).
+    Falls back to OpenAI if OPENAI_API_KEY is set instead.
     """
 
     def __init__(self, user_id: str = "default", path: Path | None = None):
@@ -246,12 +247,16 @@ class Mem0Storage:
                 "mem0ai is required for Mem0Storage. Install with: uv add mem0ai"
             )
         
+        from tilde.config import get_config
+        
+        tilde_config = get_config()
+        
         self.user_id = user_id
         self.path = path or Path.home() / ".tilde"
         self.path.mkdir(parents=True, exist_ok=True)
         
-        # Use local Qdrant for vector storage
-        config = {
+        # Build Mem0 config with embedder from tilde config
+        config: dict[str, Any] = {
             "vector_store": {
                 "provider": "qdrant",
                 "config": {
@@ -260,6 +265,25 @@ class Mem0Storage:
                 }
             }
         }
+        
+        # Configure embedder based on available API key
+        if tilde_config.provider == "google":
+            config["embedder"] = {
+                "provider": "google",
+                "config": {
+                    "model": tilde_config.embedding_model,
+                    "api_key": tilde_config.google_api_key,
+                }
+            }
+        else:
+            # OpenAI fallback
+            config["embedder"] = {
+                "provider": "openai",
+                "config": {
+                    "model": "text-embedding-3-small",
+                    "api_key": tilde_config.openai_api_key,
+                }
+            }
         
         self._memory = Memory.from_config(config)
         self._yaml_storage = YAMLStorage(self.path / "profile.yaml")
