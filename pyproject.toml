@@ -1,10 +1,33 @@
 [project]
-name = "tilde"
+name = "tilde-ai"
 version = "0.1.0"
-description = "Local-first MCP profile server for AI agents"
+description = "Your AI agents' home directory — privacy-first MCP server for portable AI identity"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
+authors = [
+    { name = "Qian Chen" }
+]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "profile",
+    "llm",
+    "claude",
+    "cursor",
+    "privacy-first",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "mcp>=1.0.0",
     "pydantic>=2.0.0",
@@ -13,6 +36,11 @@ dependencies = [
     "rich>=13.0.0",
     "google-genai>=1.57.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/topskychen/tilde"
+Repository = "https://github.com/topskychen/tilde"
+Issues = "https://github.com/topskychen/tilde/issues"
 
 [project.scripts]
 tilde = "tilde.cli:app"

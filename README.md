@@ -60,6 +60,17 @@ Every time you switch AI tools, you face the same issues:
 ### Installation
 
 ```bash
+# Install from PyPI
+pip install tilde-ai
+
+# Initialize your profile
+tilde init
+```
+
+<details>
+<summary>Development Installation</summary>
+
+```bash
 # Clone the repository
 git clone https://github.com/topskychen/tilde.git
 cd tilde
@@ -67,9 +78,10 @@ cd tilde
 # Install with uv
 uv sync
 
-# Initialize your profile
+# Run locally
 uv run tilde init
 ```
+</details>
 
 ### Configure Claude Desktop
 
