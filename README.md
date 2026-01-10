@@ -209,11 +209,16 @@ tilde exposes these resources to agents:
 ```bash
 tilde init                    # Create default profile
 tilde show                    # Display current profile
+tilde show skills             # Show skills section only
+tilde show --full             # Show full content without truncation
 tilde edit                    # Open profile in $EDITOR
 tilde config                  # Show current configuration
 tilde pending                 # List pending agent updates
-tilde approve <id>            # Approve an update
-tilde reject <id>             # Reject an update
+tilde approve <id> [id2...]   # Approve one or more updates
+tilde reject <id> [id2...]    # Reject one or more updates
+tilde approve --all           # Approve all pending updates
+tilde reject --all            # Reject all pending updates
+tilde approve --all -e <id>   # Approve all except one
 tilde log                     # View update history
 tilde ingest <file>           # Extract insights from a document
 tilde export --format json    # Export profile
@@ -255,27 +260,46 @@ The resume importer extracts:
 - **Projects**: Personal and open-source projects
 - **Publications**: Papers, patents, articles
 
-### Skill Import (Anthropic SKILL.md)
+### Skills Management
 
-Import agent skills from Anthropic's SKILL.md format:
+Manage Anthropic-format skills with full bundling support:
 
 ```bash
-# Import a single skill file
-tilde ingest ~/skills/code-formatter/SKILL.md --type skill
+# Import skills from Anthropic skills directory
+tilde skills import /path/to/skills
 
-# Preview what would be extracted
-tilde ingest SKILL.md --type skill --dry-run
+# Import specific skills by name
+tilde skills import /path/to/skills -n mcp-builder -n pdf
 
-# Auto-approve (metadata-only, safe to auto-approve)
-tilde ingest SKILL.md --type skill --auto-approve 0.9
+# Dry run to preview import
+tilde skills import ./skills --dry-run
+
+# Import as private skills
+tilde skills import ./skills --visibility private
+
+# List all imported skills
+tilde skills list
+
+# Export skills to Anthropic format
+tilde skills export ./my-skills
+
+# Export specific skill
+tilde skills export ./output -n mcp-builder
+
+# Delete skills
+tilde skills delete skill-name
+tilde skills delete --all --force
 ```
 
-The skill importer extracts:
-- **Name**: Skill identifier from YAML frontmatter
-- **Description**: What the skill does
-- **Tags**: Optional categorization
+The skill importer bundles:
+- **SKILL.md**: Skill content with YAML frontmatter
+- **scripts/**: Python scripts and utilities
+- **references/**: Documentation files
+- **templates/**: Template files
+- **assets/**: Static assets
+- **Root files**: LICENSE.txt, etc.
 
-> **Note**: Currently extracts metadata only. Script bundling and reference resolution planned for Phase 6.
+All bundled resources are preserved through import → persist → export.
 
 ### Team Management
 
@@ -417,10 +441,11 @@ embedding = get_embedding("Some text to embed")
 - [x] **Phase 3**: Document ingestion (books, PDFs)
 - [x] **Phase 4**: Team sync for B2B use cases
 - [x] **Phase 5**: SQLite and Mem0 storage backends
-- [ ] **Phase 6**: Skill ingestion (Anthropic SKILL.md format)
-  - [x] Metadata extraction (name, description from YAML frontmatter)
-  - [ ] Script bundling and execution support
-  - [ ] Reference resolution (inlining linked markdown files)
+- [x] **Phase 6**: Skill Management (Anthropic SKILL.md format)
+  - [x] Batch import from directory with `tilde skills import`
+  - [x] Export to directory with `tilde skills export`
+  - [x] Full bundling of scripts, references, templates, assets
+  - [x] Deduplication by skill name
 
 ---
 
@@ -442,12 +467,6 @@ In Unix, `~` (tilde) represents your home directory — the place where your per
 ## License
 
 MIT
-
----
-
-## Contributing
-
-PRs welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ---
 
