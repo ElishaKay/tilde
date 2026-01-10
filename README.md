@@ -2,10 +2,11 @@
 
 > *Your AI agents' home directory*
 
-**tilde** is a privacy-first [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that acts as the universal memory and profile layer for AI Agents.
+**tilde** is a privacy-first [Model Context Protocol](https://registry.modelcontextprotocol.io) (MCP) server that acts as the universal memory and profile layer for AI Agents.
 
 Configure once. Use everywhere. Your data, your control.
 
+Supports profile management, skills, resume import, and team sync.
 ---
 
 ## The Problem
@@ -83,6 +84,40 @@ uv run tilde init
 ```
 </details>
 
+### Configure Cursor
+
+Add to `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for global access):
+
+```json
+{
+  "mcpServers": {
+    "tilde": {
+      "command": "npx",
+      "args": ["-y", "tilde-ai"]
+    }
+  }
+}
+```
+
+Once configured, you'll see tilde in your MCP servers with all available tools and resources:
+
+![Cursor MCP Settings](docs/images/cursor-mcp-settings.png)
+
+### Configure Antigravity
+
+Add to `.gemini/antigravity/settings.json` in your project:
+
+```json
+{
+  "mcpServers": {
+    "tilde": {
+      "command": "npx",
+      "args": ["-y", "tilde-ai"]
+    }
+  }
+}
+```
+
 ### Configure Claude Desktop
 
 Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
@@ -91,27 +126,22 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 {
   "mcpServers": {
     "tilde": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/tilde", "run", "tilde"]
+      "command": "npx",
+      "args": ["-y", "tilde-ai"]
     }
   }
 }
 ```
 
-### Configure Cursor
+### Example Usage
 
-Add to `.cursor/mcp.json` in your project:
+Once configured, your AI agent can access your profile. Try asking:
 
-```json
-{
-  "mcpServers": {
-    "tilde": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/tilde", "run", "tilde"]
-    }
-  }
-}
-```
+> **"What is my name?"**
+
+The agent will use the `get_profile` tool to fetch your identity and respond with your name and role:
+
+![Cursor Demo](docs/images/cursor-demo.png)
 
 ### Create Your Profile
 

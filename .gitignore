@@ -33,3 +33,7 @@ example_profile.yaml
 
 # uv
 uv.lock
+
+# MCP Registry Tokens (Private credentials)
+.mcpregistry_*
+**/.mcpregistry_*

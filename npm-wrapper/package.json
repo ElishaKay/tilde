@@ -1,0 +1,30 @@
+{
+    "name": "tilde-ai",
+    "version": "0.1.1",
+    "mcpName": "io.github.topskychen/tilde",
+    "description": "Your AI agents' home directory — privacy-first MCP server for portable AI identity. Configure once, use everywhere. Supports profile management, skills, resume import, and team sync. A thin wrapper to run the tilde MCP server via Python/uv",
+    "main": "bin/tilde.js",
+    "bin": {
+        "tilde": "bin/tilde.js",
+        "tilde-ai": "bin/tilde.js"
+    },
+    "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1"
+    },
+    "keywords": [
+        "mcp",
+        "mcp-server",
+        "ai",
+        "identity",
+        "profile"
+    ],
+    "author": "Qian Chen",
+    "license": "MIT",
+    "engines": {
+        "node": ">=16.0.0"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/topskychen/tilde.git"
+    }
+}

@@ -1,0 +1,21 @@
+{
+    "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+    "name": "io.github.topskychen/tilde",
+    "description": "Your AI agents' home directory — privacy-first MCP server for portable AI identity.",
+    "repository": {
+        "url": "https://github.com/topskychen/tilde",
+        "source": "github"
+    },
+    "version": "0.1.1",
+    "packages": [
+        {
+            "registryType": "npm",
+            "identifier": "tilde-ai",
+            "version": "0.1.1",
+            "transport": {
+                "type": "stdio"
+            }
+        }
+    ],
+    "remotes": []
+}
