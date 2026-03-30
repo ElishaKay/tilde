@@ -56,6 +56,10 @@ Every time you switch AI tools, you face the same issues:
 
 ---
 
+## Hosted deployment
+
+A hosted deployment is available on [Fronteir AI](https://fronteir.ai/mcp/topskychen-tilde).
+
 ## Quick Start
 
 ### Installation
